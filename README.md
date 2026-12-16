@@ -16,6 +16,8 @@ ipdetail 1.1.1.1 2400:3200::1
 
 ## 网页看板
 
-安装后运行 `/usr/bin/python3 /usr/local/lib/ipdetail/dashboard.py`，在 `http://127.0.0.1:8765/` 查看世界地图、放行与拦截日志及批量查询（每批 100 个 IPv4/IPv6）。运行账号须有 systemd journal 读取权限。需要画到服务器的访问连线时，传入 `--site 经度 纬度`。地图使用 [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 的公有领域陆地数据。
+安装后运行 `/usr/bin/python3 /usr/local/lib/ipdetail/dashboard.py`，打开 `http://127.0.0.1:8765/`。首页 `/` 提供批量 IP 查询（每批最多 100 个 IPv4/IPv6）并在地图标记估算坐标。`/fwlog` 显示防火墙日志和访问轨迹，支持最近 1 分钟、15 分钟、1 小时及 24 小时筛选，每 10 秒刷新。两页顶部显示服务器看到的访客 IP。日志页需要 systemd journal 读取权限。传入 `--site 经度 纬度` 设置访问轨迹的终点。底图使用公有领域数据。[Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
 
-服务只监听回环地址。如需远程访问，使用 SSH 隧道，或配置覆盖整个站点（包括 `/api/`）的 HTTPS 认证反向代理，并给进程传入 `--host 站点域名`；切勿公开未经认证的来源 IP 日志。网页每 10 秒刷新，每个时间窗口最多读取最近 500 条日志，不代表全量连接数或带宽。归属地及地图坐标可能来自不同数据源，均为估算。
+反向代理必须覆盖 `X-Real-IP`（Nginx：`proxy_set_header X-Real-IP $remote_addr;`），不要透传客户端自行填写的值。直连回环地址时显示本机 IP；使用 CDN 时需先配置可信代理真实 IP。
+
+服务只监听回环地址。如需远程访问，使用 SSH 隧道，或配置覆盖整个站点（包括 `/api/`）的 HTTPS 认证反向代理，并给进程传入 `--host 站点域名`；切勿公开未经认证的来源 IP 日志。网页地图每个时间窗口最多读取最近 500 条日志，不代表全量连接数或带宽。归属地及地图坐标来自多个数据库，均为估算。

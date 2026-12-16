@@ -19,9 +19,10 @@ function drawMap(events) {
   for (let lat=-60; lat<=60; lat+=30) { const y=project([0,lat])[1]; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
   const o = window.__site ? project(window.__site) : null;
   const points = [...new Map(events.filter(e => e.point).map(e => [`${e.tag}/${e.point}`, e])).values()];
-  if (o) for (const e of points) { const p=project(e.point); ctx.beginPath(); ctx.moveTo(...p); ctx.quadraticCurveTo((o[0]+p[0])/2, (o[1]+p[1])/2-30, ...o); ctx.strokeStyle=e.tag==='ALLOW'?'rgba(78,242,207,.38)':'rgba(255,129,151,.4)'; ctx.lineWidth=1.4; ctx.stroke(); }
-  for (const e of points) { const p=project(e.point); ctx.beginPath(); ctx.arc(...p, e.tag==='ALLOW'?3.5:3, 0, Math.PI*2); ctx.fillStyle=e.tag==='ALLOW'?'#4ef2cf':'#ff8197'; ctx.shadowBlur=12; ctx.shadowColor=ctx.fillStyle; ctx.fill(); ctx.shadowBlur=0; }
+  if (route === 'fwlog' && o) for (const e of points) { const p=project(e.point); ctx.beginPath(); ctx.moveTo(...p); ctx.quadraticCurveTo((o[0]+p[0])/2, (o[1]+p[1])/2-30, ...o); ctx.strokeStyle=e.tag==='ALLOW'?'rgba(78,242,207,.38)':'rgba(255,129,151,.4)'; ctx.lineWidth=1.4; ctx.stroke(); }
+  for (const e of points) { const p=project(e.point); ctx.beginPath(); ctx.arc(...p, e.tag==='ALLOW'?3.5:3, 0, Math.PI*2); ctx.fillStyle=e.tag==='QUERY'?'#a5c9ff':e.tag==='ALLOW'?'#4ef2cf':'#ff8197'; ctx.shadowBlur=12; ctx.shadowColor=ctx.fillStyle; ctx.fill(); ctx.shadowBlur=0; }
   if (o) { ctx.beginPath(); ctx.arc(...o,5,0,Math.PI*2); ctx.fillStyle='#a5c9ff'; ctx.fill(); }
+  if (route !== 'fwlog') return;
   const arrivals = events.slice(0, 36).filter(e => e.point && !seen.has(e.id));
   seen = new Set(events.map(e => e.id));
   if (!o || !arrivals.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -45,6 +46,7 @@ function drawMap(events) {
 }
 function render() {
   const events = state.events.filter(e => state.verdict==='all' || (state.verdict==='allow' ? e.tag==='ALLOW' : e.tag!=='ALLOW'));
+  if (route !== 'fwlog') { if($('map')) drawMap(state.queryResults || []); return; }
   $('allowed').textContent = state.events.filter(e=>e.tag==='ALLOW').length;
   $('blocked').textContent = state.events.filter(e=>e.tag!=='ALLOW').length;
   $('sources').textContent = new Set(state.events.map(e=>e.ip)).size;
@@ -52,8 +54,15 @@ function render() {
   drawMap(events);
 }
 let refresh = 0;
+const route = location.pathname === '/fwlog' ? 'fwlog' : 'query';
+function showVisitor() {
+  const el = $('visitor');
+  if (!el) return;
+  fetch('/api/visitor', {cache:'no-store'}).then(r=>r.json()).then(d=>{ el.textContent=d.ip||'未知'; }).catch(()=>{ el.textContent='未知'; });
+}
 async function load() {
   const request = ++refresh;
+  if (route !== 'fwlog') return;
   $('status').textContent = '同步中…';
   try {
     const r = await fetch(`/api/events?window=${encodeURIComponent(state.window)}`, {cache:'no-store'});
@@ -68,7 +77,28 @@ async function load() {
     if (request === refresh) $('status').textContent = '读取失败：' + e.message;
   }
 }
-function renderResults(results) { $('results').innerHTML=results.map(r => r.error ? `<details open><summary>${esc(r.ip)}</summary><p>${esc(r.error)}</p></details>` : `<details><summary><code>${esc(r.ip)}</code> · ${esc(r.region)}</summary><dl>${[['归属',r.region],['网络类型',r.kind],['运营机构',r.isp],['ASN',`${r.asn} ${r.organization}`],['网络段',r.network],['时区',r.timezone],['DB-IP',r.dbip],['数据源',r.source]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl></details>`).join(''); }
-$('window').onchange=e=>{state.window=e.target.value;load()}; $('verdict').onchange=e=>{state.verdict=e.target.value;render()};
-$('lookup').onsubmit=async e=>{e.preventDefault(); const values=[...new Set($('ips').value.split(/[\s,，]+/).map(x=>x.trim()).filter(Boolean))]; $('lookup-status').textContent='查询中…'; try { const r=await fetch('/api/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ips:values})}); const d=await r.json(); if(!r.ok) throw Error(d.error); renderResults(d.results); $('lookup-status').textContent=`完成 ${d.results.length} 条`; } catch(x) { $('lookup-status').textContent=x.message; } };
-(async()=>{ try { const r=await fetch('/land.geojson'); window.__land=await r.json(); } catch {} await load(); setInterval(load,10000); })();
+function renderResults(results) {
+  state.queryResults = results.filter(r => r.point).map(r => ({id:r.ip,tag:'QUERY',point:r.point}));
+  $('results').innerHTML=results.map(r => r.error ? `<details open><summary>${esc(r.ip)}</summary><p>${esc(r.error)}</p></details>` : `<details><summary><code>${esc(r.ip)}</code> · ${esc(r.region)}</summary><dl>${[['归属',r.region],['网络类型',r.kind],['运营机构',r.isp],['ASN',`${r.asn} ${r.organization}`],['网络段',r.network],['时区',r.timezone],['DB-IP',r.dbip],['数据源',r.source],['估算经度 / 纬度',r.point?.join(', ')||'无坐标']].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl></details>`).join('');
+  if (route !== 'fwlog') drawMap(state.queryResults);
+}
+if ($('window')) $('window').onchange=e=>{state.window=e.target.value;load()};
+if ($('verdict')) $('verdict').onchange=e=>{state.verdict=e.target.value;render()};
+if ($('lookup')) $('lookup').onsubmit=async e=>{e.preventDefault(); const values=[...new Set($('ips').value.split(/[\s,，]+/).map(x=>x.trim()).filter(Boolean))]; $('lookup-status').textContent='查询中…'; try { const r=await fetch('/api/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ips:values})}); const d=await r.json(); if(!r.ok) throw Error(d.error); renderResults(d.results); $('lookup-status').textContent=`完成 ${d.results.length} 条`; } catch(x) { $('lookup-status').textContent=x.message; } };
+(async () => {
+  showVisitor();
+  try {
+    const r = await fetch('/land.geojson');
+    if (!r.ok) throw new Error('地图加载失败');
+    window.__land = await r.json();
+  } catch {
+    const note = document.querySelector('.map small');
+    if (note) note.textContent = '底图加载失败，仍可查看估算坐标点及查询结果。';
+  }
+  if (route === 'fwlog') {
+    await load();
+    setInterval(load, 10000);
+  } else {
+    drawMap(state.queryResults || []);
+  }
+})();

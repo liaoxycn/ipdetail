@@ -18,6 +18,7 @@ from ipdetail import db, lookup, name
 WEB = Path(__file__).resolve().parent / 'web'
 ASSETS = {
     '/': ('index.html', 'text/html; charset=utf-8'),
+    '/fwlog': ('fwlog.html', 'text/html; charset=utf-8'),
     '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
     '/style.css': ('style.css', 'text/css; charset=utf-8'),
     '/land.geojson': ('land.geojson', 'application/geo+json'),
@@ -47,6 +48,7 @@ def detail(ip):
         record = db('dbip').get(str(ip)) or {}
         parts = [record.get('country', {}), *record.get('subdivisions', []), record.get('city', {})]
         result['dbip'] = '/'.join(dict.fromkeys(filter(None, map(name, parts))))
+        result['point'] = coordinates(ip)
     return result
 
 
@@ -106,6 +108,14 @@ class Dashboard(HTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def visitor(self):
+        # Only the loopback proxy is trusted to overwrite X-Real-IP.
+        value = self.headers.get('X-Real-IP', self.client_address[0])
+        try:
+            return str(ipaddress.ip_address(value))
+        except ValueError:
+            return ''
+
     def allowed_host(self):
         host = self.headers.get('Host', '').split(':', 1)[0].lower()
         return host in self.server.hosts
@@ -130,10 +140,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ASSETS:
             asset, media = ASSETS[url.path]
             return self.reply(200, (WEB / asset).read_bytes(), media)
+        if url.path == '/api/visitor':
+            return self.json(200, {'ip': self.visitor()})
         if url.path != '/api/events':
             return self.json(404, {'error': '页面不存在'})
         window = parse_qs(url.query).get('window', ['15m'])[0]
-        if window not in ('15m', '1h', '24h'):
+        if window not in ('1m', '15m', '1h', '24h'):
             return self.json(400, {'error': '无效的时间范围'})
         try:
             payload = self.server.snapshot(window)

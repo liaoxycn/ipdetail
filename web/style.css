@@ -1,7 +1,10 @@
 :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #080e1a; color: #e1ecff; --line: #203450; --muted: #9aadcb; --allow: #4ef2cf; --drop: #ff8197; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem max(4vw, 1rem); border-bottom: 1px solid var(--line); letter-spacing: .13em; }
+header { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; justify-content: space-between; align-items: center; padding: 1rem max(4vw, 1rem); border-bottom: 1px solid var(--line); }
+nav { display: flex; gap: 1rem; }
+nav a { text-decoration: none; padding: .3rem 0; }
+header b { overflow-wrap: anywhere; }
 header span, footer, small, label { color: var(--muted); font-size: .86rem; }
 main { width: min(1320px, 94%); margin: auto; padding: 2rem 0; }
 .hero, .controls, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
