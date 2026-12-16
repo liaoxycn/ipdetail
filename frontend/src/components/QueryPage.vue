@@ -115,17 +115,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="view query-view">
-    <section class="page-head">
-      <div class="head-copy">
-        <p class="kicker">CONSOLE / ADDRESS LOOKUP</p>
-        <h1>地址档案</h1>
-        <p class="lede">离线检索 IP 的城市归属、运营商、ASN 与网络机构，在地图上标记估算坐标。</p>
+    <header class="page-head query-head">
+      <div class="query-head-left">
+        <div class="query-title">
+          <p class="kicker">CONSOLE / ADDRESS LOOKUP</p>
+          <h1>地址档案</h1>
+        </div>
+        <p class="query-desc">离线检索 IP 的城市归属、运营商、ASN 与网络机构，在地图上标记估算坐标。</p>
       </div>
       <div class="head-note">
         <span class="note-dot"></span>
         <span>LOCAL DATASETS · 查询不会上传</span>
       </div>
-    </section>
+    </header>
 
     <section class="query-workbench">
       <form class="panel input-panel" @submit.prevent="submit">

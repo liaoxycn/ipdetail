@@ -259,11 +259,33 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="view traffic-view">
-    <section class="page-head traffic-head">
-      <div class="head-copy">
-        <p class="kicker">OBSERVATORY / NFTABLES</p>
-        <h1>流量观测</h1>
-        <p class="lede">查看公网访问的处置结果与来源分布。最近一分钟内的新访问会亮起并缓慢流向观测点。</p>
+    <header class="page-head traffic-head">
+      <div class="traffic-head-left">
+        <div class="traffic-title">
+          <p class="kicker">OBSERVATORY / NFTABLES</p>
+          <h1>流量观测</h1>
+        </div>
+        <div class="traffic-stats" aria-label="时间窗统计">
+          <span class="stat" title="当前时间窗全部事件统计">
+            <span class="stat-label">放行</span>
+            <b class="stat-value">{{ allowCount }}</b>
+          </span>
+          <span class="stat" title="当前时间窗全部事件统计">
+            <span class="stat-label">拦截</span>
+            <b class="stat-value">{{ blockedCount }}</b>
+          </span>
+          <span class="stat" title="当前时间窗全部事件统计">
+            <span class="stat-label">独立来源</span>
+            <b class="stat-value">{{ sourceCount }}</b>
+          </span>
+          <span class="stat stat-sync" title="SSE 实时连接状态">
+            <span class="stat-label">同步</span>
+            <strong class="sync-value" :class="sync.state">
+              <i class="sync-dot"></i>{{ sync.text }}
+            </strong>
+            <span class="stat-time">{{ lastUpdated ? formatClock(lastUpdated) : '--:--:--' }}</span>
+          </span>
+        </div>
       </div>
       <div class="traffic-controls">
         <div class="segmented" role="group" aria-label="时间范围">
@@ -301,32 +323,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
-    </section>
-
-    <section class="metrics-strip" aria-label="时间窗统计">
-      <div class="metric">
-        <span class="metric-label">放行</span>
-        <strong class="metric-value">{{ allowCount }}</strong>
-        <span class="metric-note" title="当前时间窗全部事件统计">ALLOW · 全窗</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">拦截</span>
-        <strong class="metric-value">{{ blockedCount }}</strong>
-        <span class="metric-note" title="当前时间窗全部事件统计">DROP · 全窗</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">独立来源</span>
-        <strong class="metric-value">{{ sourceCount }}</strong>
-        <span class="metric-note" title="当前时间窗全部事件统计">UNIQUE · 全窗</span>
-      </div>
-      <div class="metric metric-sync">
-        <span class="metric-label">同步状态</span>
-        <strong class="sync-value" :class="sync.state">
-          <i class="sync-dot"></i>{{ sync.text }}
-        </strong>
-        <span class="metric-note">{{ lastUpdated ? formatClock(lastUpdated) : '--:--:--' }}</span>
-      </div>
-    </section>
+    </header>
 
     <section class="traffic-grid">
       <div class="map-frame">

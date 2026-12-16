@@ -53,7 +53,7 @@ let landData
 let landPromise = null
 
 function eventColor(tag) {
-  return tag === 'ALLOW' ? '#70dfc3' : '#ff8d75'
+  return tag === 'ALLOW' ? '#38e8ff' : '#ff5a6e'
 }
 
 function freshness(timestamp, now) {
@@ -557,8 +557,8 @@ function drawTraffic(nowWall, nowPerf) {
       ctx.moveTo(source[0], source[1])
       ctx.quadraticCurveTo(control[0], control[1], sitePoint[0], sitePoint[1])
       ctx.strokeStyle = point.color
-      ctx.globalAlpha = 0.12 + 0.36 * light
-      ctx.lineWidth = (0.9 + 0.7 * light) * unit
+      ctx.globalAlpha = 0.16 + 0.36 * light
+      ctx.lineWidth = (1 + 0.65 * light) * unit
       ctx.stroke()
     }
   }
@@ -569,7 +569,7 @@ function drawTraffic(nowWall, nowPerf) {
     ctx.beginPath()
     ctx.arc(x, y, (1.5 + 3 * light) * unit, 0, Math.PI * 2)
     ctx.fillStyle = point.color
-    ctx.globalAlpha = 0.14 + 0.86 * light
+    ctx.globalAlpha = 0.18 + 0.82 * light
     if (light > 0.04) {
       ctx.shadowBlur = 14 * light
       ctx.shadowColor = point.color
