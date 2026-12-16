@@ -1355,6 +1355,11 @@ h2 {
   table-layout: fixed;
 }
 
+.log-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 42px;
+}
+
 .log-table thead th {
   position: sticky;
   top: 0;

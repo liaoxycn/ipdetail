@@ -422,7 +422,20 @@ fn handle_get(stream: &mut TcpStream, request: &Request, app: &App, peer_ip: IpA
         }
         match fs::read(&resolved) {
             Ok(body) => {
-                let _ = write_response(stream, 200, content_type_for(relative), &body);
+                let cache_control = if relative.starts_with("assets/") {
+                    "public, max-age=31536000, immutable"
+                } else if relative == "land.geojson" {
+                    "public, max-age=86400"
+                } else {
+                    "no-store"
+                };
+                let _ = write_response_with_cache(
+                    stream,
+                    200,
+                    content_type_for(relative),
+                    &body,
+                    cache_control,
+                );
             }
             Err(error) => {
                 eprintln!("读取前端资源 {relative} 失败：{error}");
@@ -600,9 +613,7 @@ fn handle_events_stream(stream: &mut TcpStream, app: &App, window: &str, limit: 
     let cutoff = now.saturating_sub(span);
     let queued = collect_available(&subscription.receiver, &mut seen, cutoff);
     if !queued.is_empty() {
-        for event in &queued {
-            stats_state.observe_event(event, cutoff);
-        }
+        stats_state.observe_batch(&queued, cutoff);
         let queued = trim_batch(queued, limit);
         if send_update(stream, app.site, queued, cutoff, now, stats_state.window_stats(), limit).is_err() {
             return;
@@ -622,9 +633,7 @@ fn handle_events_stream(stream: &mut TcpStream, app: &App, window: &str, limit: 
                 }
                 batch.extend(collect_available(&subscription.receiver, &mut seen, cutoff));
                 if !batch.is_empty() {
-                    for event in &batch {
-                        stats_state.observe_event(event, cutoff);
-                    }
+                    stats_state.observe_batch(&batch, cutoff);
                     let batch = trim_batch(batch, limit);
                     if send_update(
                         stream,
@@ -757,15 +766,25 @@ fn reason_phrase(status: u16) -> &'static str {
     }
 }
 
-fn write_response(stream: &mut TcpStream, status: u16, media: &str, body: &[u8]) -> io::Result<()> {
+fn write_response_with_cache(
+    stream: &mut TcpStream,
+    status: u16,
+    media: &str,
+    body: &[u8],
+    cache_control: &str,
+) -> io::Result<()> {
     let header = format!(
-        "HTTP/1.1 {status} {}\r\nContent-Type: {media}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status} {}\r\nContent-Type: {media}\r\nContent-Length: {}\r\nCache-Control: {cache_control}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {CSP}\r\nConnection: close\r\n\r\n",
         reason_phrase(status),
         body.len()
     );
     stream.write_all(header.as_bytes())?;
     stream.write_all(body)?;
     stream.flush()
+}
+
+fn write_response(stream: &mut TcpStream, status: u16, media: &str, body: &[u8]) -> io::Result<()> {
+    write_response_with_cache(stream, status, media, body, "no-store")
 }
 
 fn json_response(stream: &mut TcpStream, status: u16, value: &Value) -> io::Result<()> {

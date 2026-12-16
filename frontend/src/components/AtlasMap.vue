@@ -48,12 +48,14 @@ const ZOOM_STEP = 1.4
 const FADE_MS = 60_000
 const FLIGHT_MS = 4200
 const FLIGHT_LIMIT = 48
+const ARC_BUCKETS = 12
+const TRAFFIC_COLORS = ['#38e8ff', '#ff5a6e']
 
 let landData
 let landPromise = null
 
 function eventColor(tag) {
-  return tag === 'ALLOW' ? '#38e8ff' : '#ff5a6e'
+  return tag === 'ALLOW' ? TRAFFIC_COLORS[0] : TRAFFIC_COLORS[1]
 }
 
 function freshness(timestamp, now) {
@@ -549,17 +551,27 @@ function drawTraffic(nowWall, nowPerf) {
     : null
 
   if (sitePoint) {
-    for (const point of staticPoints) {
-      const source = project(point.point[0], point.point[1])
-      const light = freshness(point.time, nowWall)
-      const control = controlPoint(source, sitePoint)
-      ctx.beginPath()
-      ctx.moveTo(source[0], source[1])
-      ctx.quadraticCurveTo(control[0], control[1], sitePoint[0], sitePoint[1])
-      ctx.strokeStyle = point.color
-      ctx.globalAlpha = 0.16 + 0.36 * light
-      ctx.lineWidth = (1 + 0.65 * light) * unit
-      ctx.stroke()
+    for (const color of TRAFFIC_COLORS) {
+      for (let bucket = 0; bucket < ARC_BUCKETS; bucket++) {
+        const light = bucket / (ARC_BUCKETS - 1)
+        let hasPath = false
+        ctx.beginPath()
+        for (const point of staticPoints) {
+          if (point.color !== color) continue
+          const pointLight = freshness(point.time, nowWall)
+          if (Math.round(pointLight * (ARC_BUCKETS - 1)) !== bucket) continue
+          const source = project(point.point[0], point.point[1])
+          const control = controlPoint(source, sitePoint)
+          ctx.moveTo(source[0], source[1])
+          ctx.quadraticCurveTo(control[0], control[1], sitePoint[0], sitePoint[1])
+          hasPath = true
+        }
+        if (!hasPath) continue
+        ctx.strokeStyle = color
+        ctx.globalAlpha = 0.16 + 0.36 * light
+        ctx.lineWidth = (1 + 0.65 * light) * unit
+        ctx.stroke()
+      }
     }
   }
 
@@ -751,7 +763,7 @@ function loop(nowPerf) {
     needs = hasSelected && !reduceMotion
   } else {
     const hadFlights = flights.length > 0
-    const interval = hadFlights ? 33 : 90
+    const interval = hadFlights ? 33 : 180
     let painted = false
     if (lastPaint < 0 || nowPerf - lastPaint >= interval) {
       paint(nowPerf, nowWall)

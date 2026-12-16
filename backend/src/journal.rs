@@ -315,14 +315,16 @@ impl StatsState {
         self.unique.retain(|_, last| *last >= cutoff);
     }
 
-    pub fn observe_event(&mut self, event: &Event, cutoff: u64) {
+    pub fn observe_batch(&mut self, events: &[Event], cutoff: u64) {
         self.prune(cutoff);
-        if event.time < cutoff {
-            return;
+        for event in events {
+            if event.time < cutoff {
+                continue;
+            }
+            let Some(tag) = Self::tag_index(&event.tag) else { continue };
+            let Ok(ip) = event.ip.parse::<IpAddr>() else { continue };
+            self.observe(event.time, tag, ip);
         }
-        let Some(tag) = Self::tag_index(&event.tag) else { return };
-        let Ok(ip) = event.ip.parse::<IpAddr>() else { return };
-        self.observe(event.time, tag, ip);
     }
 
     pub fn window_stats(&self) -> WindowStats {
@@ -462,25 +464,6 @@ fn decode_events(output: &str, data: &IpData) -> Result<(Vec<Event>, Option<Stri
     Ok((events, next_cursor))
 }
 
-pub fn latest_cursor() -> Result<Option<String>, String> {
-    let output = run_journal(&[
-        "-n".to_string(),
-        "1".to_string(),
-        "--quiet".to_string(),
-        "--output-fields=__CURSOR".to_string(),
-    ])?;
-    for line in output.lines() {
-        if !line.starts_with('{') {
-            continue;
-        }
-        let entry: Value = serde_json::from_str(line).map_err(|error| format!("journal JSON: {error}"))?;
-        if let Some(cursor) = entry.get("__CURSOR").and_then(Value::as_str) {
-            return Ok(Some(cursor.to_string()));
-        }
-    }
-    Ok(None)
-}
-
 pub fn snapshot_with_stats(
     window: &str,
     limit: usize,
@@ -488,11 +471,10 @@ pub fn snapshot_with_stats(
     data: &IpData,
 ) -> Result<(EventsPayload, StatsState), String> {
     let span = window_ms(window).ok_or_else(|| "invalid window".to_string())?;
-    let tail = latest_cursor()?;
     let mut command = Command::new("/usr/bin/timeout");
     command.args(["-k", "1", "10", "/usr/bin/journalctl", "-k", "--no-pager", "-o", "json"]);
     command.arg(format!("--since=-{window}"));
-    command.args(["-g", NFT_PATTERN, JOURNAL_FIELDS]);
+    command.args(["-g", NFT_PATTERN, JOURNAL_FIELDS, "--show-cursor"]);
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -501,6 +483,7 @@ pub fn snapshot_with_stats(
     let stdout = child.stdout.take().ok_or_else(|| "journalctl stdout 不可用".to_string())?;
     let mut entries: VecDeque<Value> = VecDeque::new();
     let mut state = StatsState::new();
+    let mut scan_cursor: Option<String> = None;
     for line in BufReader::new(stdout).lines() {
         let line = match line {
             Ok(line) => line,
@@ -510,6 +493,11 @@ pub fn snapshot_with_stats(
                 return Err(format!("journalctl read: {error}"));
             }
         };
+        if let Some(cursor) = line.strip_prefix("-- cursor: ") {
+            let cursor = cursor.trim();
+            scan_cursor = if cursor.is_empty() { None } else { Some(cursor.to_string()) };
+            continue;
+        }
         if !line.starts_with('{') {
             continue;
         }
@@ -544,7 +532,7 @@ pub fn snapshot_with_stats(
             }
         }
     }
-    let cursor = events.first().map(|event| event.id.clone()).or(tail);
+    let cursor = events.first().map(|event| event.id.clone()).or(scan_cursor);
     let counts = state.counts_map();
     let stats = state.window_stats();
     Ok((
