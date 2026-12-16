@@ -1,0 +1,25 @@
+[Unit]
+Description=IP detail firewall dashboard
+After=network.target systemd-journald.service
+
+[Service]
+Type=simple
+DynamicUser=true
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/usr/local/lib/ipdetail
+ExecStart=/usr/local/lib/ipdetail/ipdetail serve --port 8765 --host ip.liaoxy.top --site 114.17 22.32
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=128M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

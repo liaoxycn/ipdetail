@@ -1,0 +1,19 @@
+[package]
+name = "ipdetail"
+version = "0.2.0"
+edition = "2021"
+description = "Offline IP attribution, firewall log viewer and loopback dashboard"
+license = "MIT"
+
+[dependencies]
+libc = "0.2"
+maxminddb = { version = "0.24", features = ["mmap"] }
+memmap2 = "0.9"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1
+strip = true
+panic = "abort"
